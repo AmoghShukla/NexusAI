@@ -1,3 +1,4 @@
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from app.modules.auth.models import UserModel
 from app.modules.auth.schema import UserCreate
@@ -12,6 +13,6 @@ class AuthRepository:
     def create(self, user_in: UserCreate, hashed_password: str) -> UserModel:
         user = UserModel(email=user_in.email, hashed_password=hashed_password, is_active=True)
         self.session.add(user)
-        self.session.flush()
+        self.session.commit()
         self.session.refresh(user)
         return user
