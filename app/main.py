@@ -3,6 +3,7 @@ from app.modules.health.router import router as health_router
 from app.modules.auth.router import router as auth_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.ai.router import router as ai_router
+from app.modules.documents.router import router as documents_router
 
 app = FastAPI(title="NexusAI", version="0.1.0")
 
@@ -10,3 +11,4 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(organizations_router)
 app.include_router(ai_router)
+app.include_router(documents_router)
