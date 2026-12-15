@@ -1,15 +1,50 @@
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.modules.auth.models import Base, UserModel
+from app.modules.auth.router import get_db
+from app.modules.organizations.models import OrganizationMemberModel, OrganizationModel
 from app.main import app
 
 client = TestClient(app)
 
-def test_document_ingestion_and_search():
+@pytest.fixture
+def member_headers():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine)
+
+    def session_override():
+        with sessions() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = session_override
+    try:
+        credentials = {"email": "documents@example.com", "password": "securepassword123"}
+        assert client.post("/api/v1/auth/register", json=credentials).status_code == 201
+        with sessions.begin() as session:
+            user = session.query(UserModel).filter_by(email=credentials["email"]).one()
+            session.add(OrganizationModel(id=1, name="Member Org", slug="member-org", is_active=True))
+            session.flush()
+            session.add(OrganizationMemberModel(organization_id=1, user_id=user.id, role="member"))
+        login = client.post("/api/v1/auth/token", json=credentials)
+        assert login.status_code == 200
+        yield {"Authorization": f"Bearer {login.json()['access_token']}"}
+    finally:
+        del app.dependency_overrides[get_db]
+        engine.dispose()
+
+
+def test_document_ingestion_and_search(member_headers):
     upload_payload = {
         "filename": "enterprise_guide.pdf",
         "content": "NexusAI provides enterprise agentic workflows and robust document ingestion with vector search capabilities.",
         "organization_id": 1
     }
-    response = client.post("/api/v1/documents/upload", json=upload_payload)
+    response = client.post("/api/v1/documents/upload", json=upload_payload, headers=member_headers)
     assert response.status_code == 201
     data = response.json()
     assert data["filename"] == "enterprise_guide.pdf"
@@ -21,9 +56,16 @@ def test_document_ingestion_and_search():
         "organization_id": 1,
         "limit": 5
     }
-    response = client.post("/api/v1/documents/search", json=search_payload)
+    response = client.post("/api/v1/documents/search", json=search_payload, headers=member_headers)
     assert response.status_code == 200
     search_data = response.json()
     assert search_data["query"] == "agentic workflows"
     assert len(search_data["results"]) > 0
     assert "agentic workflows" in search_data["results"][0]["snippet"]
+
+
+def test_search_requires_organization_membership(member_headers):
+    payload = {"query": "documents", "organization_id": 2}
+    assert client.post("/api/v1/documents/search", json=payload).status_code == 401
+    response = client.post("/api/v1/documents/search", json=payload, headers=member_headers)
+    assert response.status_code == 403
