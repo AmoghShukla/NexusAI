@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.organizations.repository import OrganizationRepository
 from app.modules.organizations.schema import OrganizationCreate, OrganizationResponse
-from app.modules.organizations.models import OrganizationModel
+from app.modules.organizations.models import OrganizationMemberModel, OrganizationModel
 
 class OrganizationService:
     def __init__(self, session: Session) -> None:
@@ -18,3 +18,21 @@ class OrganizationService:
             )
         org = self.repository.create(org_in)
         return OrganizationResponse.model_validate(org)
+
+
+def require_organization_membership(session: Session, organization_id: int, user_id: int) -> None:
+    membership = (
+        session.query(OrganizationMemberModel.id)
+        .join(OrganizationModel, OrganizationModel.id == OrganizationMemberModel.organization_id)
+        .filter(
+            OrganizationMemberModel.organization_id == organization_id,
+            OrganizationMemberModel.user_id == user_id,
+            OrganizationModel.is_active.is_(True),
+        )
+        .first()
+    )
+    if membership is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Organization access denied",
+        )
