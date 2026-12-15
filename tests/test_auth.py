@@ -1,3 +1,5 @@
+from fastapi import HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -7,7 +9,7 @@ import pytest
 
 from app.main import app
 from app.modules.auth.models import Base, UserModel
-from app.modules.auth.router import get_db
+from app.modules.auth.router import get_current_user, get_db
 
 client = TestClient(app)
 
@@ -69,3 +71,22 @@ def test_inactive_account_cannot_receive_token(setup_db):
     assert response.status_code == 401
     assert response.headers["WWW-Authenticate"] == "Bearer"
     assert "access_token" not in response.json()
+
+def test_current_user_rejects_token_after_deactivation(setup_db):
+    payload = {"email": "member@example.com", "password": "securepassword123"}
+    assert client.post("/api/v1/auth/register", json=payload).status_code == 201
+    login = client.post("/api/v1/auth/token", json=payload)
+    assert login.status_code == 200
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials=login.json()["access_token"]
+    )
+
+    with setup_db() as session:
+        user = get_current_user(credentials, session)
+        assert user.email == payload["email"]
+        user.is_active = False
+        session.commit()
+
+    with setup_db() as session, pytest.raises(HTTPException) as error:
+        get_current_user(credentials, session)
+    assert error.value.status_code == 401
