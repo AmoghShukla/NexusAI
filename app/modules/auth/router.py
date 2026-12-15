@@ -54,3 +54,8 @@ def get_current_user(
     if user is None or not user.is_active:
         raise unauthorized
     return user
+
+
+@router.get("/me", response_model=UserResponse)
+def read_current_user(user: UserModel = Depends(get_current_user)) -> UserResponse:
+    return UserResponse.model_validate(user)
