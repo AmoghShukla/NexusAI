@@ -27,7 +27,10 @@ def member_headers():
         assert client.post("/api/v1/auth/register", json=credentials).status_code == 201
         with sessions.begin() as session:
             user = session.query(UserModel).filter_by(email=credentials["email"]).one()
-            session.add(OrganizationModel(id=1, name="Member Org", slug="member-org", is_active=True))
+            session.add_all([
+                OrganizationModel(id=1, name="Member Org", slug="member-org", is_active=True),
+                OrganizationModel(id=2, name="Other Org", slug="other-org", is_active=True),
+            ])
             session.flush()
             session.add(OrganizationMemberModel(organization_id=1, user_id=user.id, role="member"))
         login = client.post("/api/v1/auth/token", json=credentials)
@@ -75,3 +78,31 @@ def test_search_requires_organization_membership(member_headers):
     assert client.post("/api/v1/documents/search", json=payload).status_code == 401
     response = client.post("/api/v1/documents/search", json=payload, headers=member_headers)
     assert response.status_code == 403
+
+
+def test_document_search_excludes_matches_from_other_organizations(member_headers):
+    credentials = {"email": "other@example.com", "password": "securepassword123"}
+    assert client.post("/api/v1/auth/register", json=credentials).status_code == 201
+    login = client.post("/api/v1/auth/token", json=credentials)
+    assert login.status_code == 200
+    other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    organization = client.post(
+        "/api/v1/organizations/",
+        json={"name": "Private Org", "slug": "private-org"},
+        headers=other_headers,
+    )
+    assert organization.status_code == 201
+    upload = client.post(
+        "/api/v1/documents/upload",
+        json={"filename": "private.txt", "content": "shared keyword", "organization_id": organization.json()["id"]},
+        headers=other_headers,
+    )
+    assert upload.status_code == 201
+
+    search = client.post(
+        "/api/v1/documents/search",
+        json={"query": "shared keyword", "organization_id": 1},
+        headers=member_headers,
+    )
+    assert search.status_code == 200
+    assert search.json()["results"] == []
