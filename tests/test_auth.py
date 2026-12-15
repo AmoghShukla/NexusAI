@@ -90,3 +90,19 @@ def test_current_user_rejects_token_after_deactivation(setup_db):
     with setup_db() as session, pytest.raises(HTTPException) as error:
         get_current_user(credentials, session)
     assert error.value.status_code == 401
+
+def test_profile_requires_bearer_token_and_returns_public_fields():
+    profile_path = "/api/v1/auth/me"
+    missing = client.get(profile_path)
+    assert missing.status_code == 401
+    assert missing.headers["WWW-Authenticate"] == "Bearer"
+
+    payload = {"email": "profile@example.com", "password": "securepassword123"}
+    registration = client.post("/api/v1/auth/register", json=payload)
+    assert registration.status_code == 201
+    login = client.post("/api/v1/auth/token", json=payload)
+    assert login.status_code == 200
+    access_token = login.json()["access_token"]
+    profile = client.get(profile_path, headers={"Authorization": f"Bearer {access_token}"})
+    assert profile.status_code == 200
+    assert profile.json() == registration.json()
