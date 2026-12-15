@@ -6,7 +6,7 @@ import jwt
 import pytest
 
 from app.main import app
-from app.modules.auth.models import Base
+from app.modules.auth.models import Base, UserModel
 from app.modules.auth.router import get_db
 
 client = TestClient(app)
@@ -29,8 +29,8 @@ def setup_db():
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    yield
-    app.dependency_overrides.clear()
+    yield TestingSessionLocal
+    del app.dependency_overrides[get_db]
     Base.metadata.drop_all(bind=engine)
 
 def test_register_and_login(monkeypatch):
@@ -55,3 +55,17 @@ def test_register_and_login(monkeypatch):
     assert claims["sub"] == payload["email"]
     assert "exp" in claims
     assert token_data["token_type"] == "bearer"
+
+def test_inactive_account_cannot_receive_token(setup_db):
+    payload = {"email": "inactive@example.com", "password": "securepassword123"}
+    assert client.post("/api/v1/auth/register", json=payload).status_code == 201
+
+    with setup_db() as session:
+        user = session.query(UserModel).filter_by(email=payload["email"]).one()
+        user.is_active = False
+        session.commit()
+
+    response = client.post("/api/v1/auth/token", json=payload)
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert "access_token" not in response.json()
