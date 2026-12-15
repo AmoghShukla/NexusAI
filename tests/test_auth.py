@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+import jwt
 import pytest
 
 from app.main import app
@@ -32,7 +33,9 @@ def setup_db():
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
 
-def test_register_and_login():
+def test_register_and_login(monkeypatch):
+    signing_key = "test-signing-key-for-login-integration"
+    monkeypatch.setenv("NEXUSAI_JWT_SIGNING_KEY", signing_key)
     payload = {"email": "test@example.com", "password": "securepassword123"}
     response = client.post("/api/v1/auth/register", json=payload)
     assert response.status_code == 201
@@ -48,5 +51,7 @@ def test_register_and_login():
     response = client.post("/api/v1/auth/token", json=payload)
     assert response.status_code == 200
     token_data = response.json()
-    assert "access_token" in token_data
+    claims = jwt.decode(token_data["access_token"], signing_key, algorithms=["HS256"])
+    assert claims["sub"] == payload["email"]
+    assert "exp" in claims
     assert token_data["token_type"] == "bearer"
