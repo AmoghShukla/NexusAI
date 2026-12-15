@@ -1,3 +1,7 @@
+from sqlalchemy import Column, ForeignKey, Integer, String, Text, select
+from sqlalchemy.orm import Session
+
+from app.modules.auth.models import Base
 from app.modules.documents.schema import (
     DocumentUploadRequest,
     DocumentResponse,
@@ -6,28 +10,55 @@ from app.modules.documents.schema import (
     DocumentSearchResult,
 )
 
+
+class StoredDocument(Base):
+    __tablename__ = "documents"
+
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), index=True, nullable=False)
+    filename = Column(String(255), nullable=False)
+    content = Column(Text, nullable=False)
+
+
 class DocumentService:
-    def __init__(self) -> None:
-        pass
+    def __init__(self, session: Session) -> None:
+        self.session = session
 
     def ingest_document(self, payload: DocumentUploadRequest) -> DocumentResponse:
-        chunk_count = max(1, len(payload.content.split()) // 200)
+        document = StoredDocument(
+            organization_id=payload.organization_id,
+            filename=payload.filename,
+            content=payload.content,
+        )
+        self.session.add(document)
+        self.session.flush()
+        self.session.commit()
         return DocumentResponse(
-            id=42,
+            id=document.id,
             filename=payload.filename,
             organization_id=payload.organization_id,
-            chunk_count=chunk_count,
-            status="indexed"
+            chunk_count=max(1, (len(payload.content.split()) + 199) // 200),
+            status="indexed",
         )
 
     def search_documents(self, payload: DocumentSearchRequest) -> DocumentSearchResponse:
-        sample_result = DocumentSearchResult(
-            id=42,
-            filename="enterprise_guide.pdf",
-            snippet=f"Relevant excerpt matching query: {payload.query}",
-            score=0.92
+        query = payload.query.strip()
+        if not query:
+            return DocumentSearchResponse(results=[], query=payload.query)
+        statement = (
+            select(StoredDocument)
+            .where(StoredDocument.organization_id == payload.organization_id)
+            .where(StoredDocument.content.icontains(query, autoescape=True))
+            .order_by(StoredDocument.id)
+            .limit(payload.limit)
         )
-        return DocumentSearchResponse(
-            results=[sample_result],
-            query=payload.query
-        )
+        results = []
+        for document in self.session.scalars(statement):
+            start = max(0, document.content.lower().find(query.lower()) - 60)
+            results.append(DocumentSearchResult(
+                id=document.id,
+                filename=document.filename,
+                snippet=document.content[start:start + max(240, len(query) + 120)],
+                score=1.0,
+            ))
+        return DocumentSearchResponse(results=results, query=payload.query)

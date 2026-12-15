@@ -61,7 +61,13 @@ def test_document_ingestion_and_search(member_headers):
     search_data = response.json()
     assert search_data["query"] == "agentic workflows"
     assert len(search_data["results"]) > 0
+    assert search_data["results"][0]["id"] == data["id"]
     assert "agentic workflows" in search_data["results"][0]["snippet"]
+
+    search_payload["query"] = "unmatched text"
+    empty = client.post("/api/v1/documents/search", json=search_payload, headers=member_headers)
+    assert empty.status_code == 200
+    assert empty.json()["results"] == []
 
 
 def test_search_requires_organization_membership(member_headers):

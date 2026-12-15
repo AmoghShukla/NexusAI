@@ -9,8 +9,8 @@ from app.modules.documents.service import DocumentService
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
 
-def get_document_service() -> DocumentService:
-    return DocumentService()
+def get_document_service(session: Session = Depends(get_db)) -> DocumentService:
+    return DocumentService(session)
 
 @router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document(
