@@ -1,15 +1,30 @@
 from datetime import datetime, timedelta, UTC
+import os
+import secrets
+
 import jwt
 from passlib.context import CryptContext
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.modules.auth.repository import AuthRepository
 from app.modules.auth.schema import UserCreate, UserResponse, TokenResponse
 from app.modules.auth.models import UserModel
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-SECRET_KEY = "insecure-dev-secret-key-for-testing"
+DEV_SIGNING_KEY = secrets.token_urlsafe(48)
+
+
+def get_signing_key() -> str:
+    configured_key = os.getenv("NEXUSAI_JWT_SIGNING_KEY")
+    if configured_key:
+        if len(configured_key.encode("utf-8")) < 32:
+            raise RuntimeError("NEXUSAI_JWT_SIGNING_KEY must be at least 32 bytes")
+        return configured_key
+    if settings.environment.casefold() in {"development", "test"}:
+        return DEV_SIGNING_KEY
+    raise RuntimeError("NEXUSAI_JWT_SIGNING_KEY is required outside development and test")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
@@ -44,5 +59,5 @@ class AuthService:
             )
         expire = datetime.now(UTC) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
         to_encode = {"sub": user.email, "exp": expire}
-        encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+        encoded_jwt = jwt.encode(to_encode, get_signing_key(), algorithm=ALGORITHM)
         return TokenResponse(access_token=encoded_jwt)
