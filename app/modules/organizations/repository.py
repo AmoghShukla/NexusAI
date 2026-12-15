@@ -10,9 +10,11 @@ class OrganizationRepository:
     def get_by_slug(self, slug: str) -> OrganizationModel | None:
         return self.session.query(OrganizationModel).filter(OrganizationModel.slug == slug).first()
 
-    def create(self, org_in: OrganizationCreate) -> OrganizationModel:
+    def create(self, org_in: OrganizationCreate, owner_id: int) -> OrganizationModel:
         org = OrganizationModel(name=org_in.name, slug=org_in.slug, is_active=True)
         self.session.add(org)
+        self.session.flush()
+        self.session.add(OrganizationMemberModel(organization_id=org.id, user_id=owner_id, role="owner"))
         self.session.commit()
         self.session.refresh(org)
         return org

@@ -34,13 +34,21 @@ def setup_db():
 
 def test_create_organization():
     payload = {"name": "Acme Corp", "slug": "acme-corp"}
-    response = client.post("/api/v1/organizations/", json=payload)
+    assert client.post("/api/v1/organizations/", json=payload).status_code == 401
+    credentials = {"email": "owner@example.com", "password": "securepassword123"}
+    assert client.post("/api/v1/auth/register", json=credentials).status_code == 201
+    login = client.post("/api/v1/auth/token", json=credentials)
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    response = client.post("/api/v1/organizations/", json=payload, headers=headers)
     assert response.status_code == 201
     data = response.json()
     assert data["name"] == "Acme Corp"
     assert data["slug"] == "acme-corp"
     assert data["is_active"] is True
 
-    # Duplicate slug check
-    response = client.post("/api/v1/organizations/", json=payload)
-    assert response.status_code == 400
+    documents = {"query": "workflow", "organization_id": data["id"]}
+    assert client.post("/api/v1/documents/search", json=documents, headers=headers).status_code == 200
+
+    duplicate = client.post("/api/v1/organizations/", json=payload, headers=headers)
+    assert duplicate.status_code == 400
