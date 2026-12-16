@@ -1,5 +1,5 @@
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 from app.core.database import Database
@@ -24,8 +24,14 @@ async def register(user_in: UserCreate, service: AuthService = Depends(get_auth_
     return service.register_user(user_in)
 
 @router.post("/token", response_model=TokenResponse)
-async def login(user_in: UserCreate, service: AuthService = Depends(get_auth_service)) -> TokenResponse:
-    return service.authenticate_user(user_in)
+async def login(
+    user_in: UserCreate,
+    response: Response,
+    service: AuthService = Depends(get_auth_service),
+) -> TokenResponse:
+    token = service.authenticate_user(user_in)
+    response.headers["Cache-Control"] = "no-store"
+    return token
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -57,5 +63,9 @@ def get_current_user(
 
 
 @router.get("/me", response_model=UserResponse)
-def read_current_user(user: UserModel = Depends(get_current_user)) -> UserResponse:
+def read_current_user(
+    response: Response,
+    user: UserModel = Depends(get_current_user),
+) -> UserResponse:
+    response.headers["Cache-Control"] = "no-store"
     return UserResponse.model_validate(user)
