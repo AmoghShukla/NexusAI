@@ -1,9 +1,17 @@
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 class DocumentUploadRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=255)
     content: str = Field(min_length=1, max_length=100000)
     organization_id: int = Field(gt=0)
+
+    @field_validator("filename", "content")
+    @classmethod
+    def reject_blank_upload_fields(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Must contain non-whitespace characters")
+        return value
+
 
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
