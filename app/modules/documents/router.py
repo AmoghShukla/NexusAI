@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Path, status
 from sqlalchemy.orm import Session
 
 from app.modules.auth.models import UserModel
 from app.modules.auth.router import get_current_user, get_db
 from app.modules.organizations.service import require_organization_membership
-from app.modules.documents.schema import DocumentUploadRequest, DocumentResponse, DocumentSearchRequest, DocumentSearchResponse
+from app.modules.documents.schema import DocumentDetail, DocumentUploadRequest, DocumentResponse, DocumentSearchRequest, DocumentSearchResponse
 from app.modules.documents.service import DocumentService
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
@@ -31,3 +31,15 @@ async def search_documents(
 ) -> DocumentSearchResponse:
     require_organization_membership(session, payload.organization_id, user.id)
     return service.search_documents(payload)
+
+
+@router.get("/organizations/{organization_id}/{document_id}", response_model=DocumentDetail)
+def read_document(
+    organization_id: int = Path(gt=0),
+    document_id: int = Path(gt=0),
+    service: DocumentService = Depends(get_document_service),
+    user: UserModel = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> DocumentDetail:
+    require_organization_membership(session, organization_id, user.id)
+    return service.read_document(organization_id, document_id)

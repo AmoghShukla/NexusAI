@@ -53,6 +53,10 @@ def test_document_ingestion_and_search(member_headers):
     assert data["filename"] == "enterprise_guide.pdf"
     assert data["organization_id"] == 1
     assert data["status"] == "indexed"
+    document = client.get(f"/api/v1/documents/organizations/1/{data['id']}", headers=member_headers)
+    assert document.status_code == 200
+    assert document.json() == {"id": data["id"], **upload_payload}
+
 
     search_payload = {
         "query": "agentic workflows",
@@ -113,6 +117,10 @@ def test_document_search_excludes_matches_from_other_organizations(member_header
         headers=other_headers,
     )
     assert denied_upload.status_code == 403
+    document_id = upload.json()["id"]
+    assert client.get(f"/api/v1/documents/organizations/1/{document_id}", headers=member_headers).status_code == 404
+    private_path = f"/api/v1/documents/organizations/{organization.json()['id']}/{document_id}"
+    assert client.get(private_path, headers=member_headers).status_code == 403
 
     search = client.post(
         "/api/v1/documents/search",

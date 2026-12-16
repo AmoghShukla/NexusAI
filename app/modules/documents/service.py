@@ -1,8 +1,10 @@
+from fastapi import HTTPException, status
 from sqlalchemy import Column, ForeignKey, Integer, String, Text, select
 from sqlalchemy.orm import Session
 
 from app.modules.auth.models import Base
 from app.modules.documents.schema import (
+    DocumentDetail,
     DocumentUploadRequest,
     DocumentResponse,
     DocumentSearchRequest,
@@ -62,3 +64,15 @@ class DocumentService:
                 score=1.0,
             ))
         return DocumentSearchResponse(results=results, query=payload.query)
+
+
+    def read_document(self, organization_id: int, document_id: int) -> DocumentDetail:
+        document = self.session.scalar(
+            select(StoredDocument).where(
+                StoredDocument.organization_id == organization_id,
+                StoredDocument.id == document_id,
+            )
+        )
+        if document is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        return DocumentDetail.model_validate(document)

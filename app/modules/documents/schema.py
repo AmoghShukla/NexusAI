@@ -36,3 +36,12 @@ class DocumentSearchResult(BaseModel):
 class DocumentSearchResponse(BaseModel):
     results: list[DocumentSearchResult]
     query: str
+
+
+class DocumentDetail(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    organization_id: int
+    filename: str
+    content: str
