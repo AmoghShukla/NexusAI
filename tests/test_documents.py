@@ -99,6 +99,21 @@ def test_document_search_excludes_matches_from_other_organizations(member_header
     )
     assert upload.status_code == 201
 
+    own_search = client.post(
+        "/api/v1/documents/search",
+        json={"query": "shared keyword", "organization_id": organization.json()["id"]},
+        headers=other_headers,
+    )
+    assert own_search.status_code == 200
+    assert [result["id"] for result in own_search.json()["results"]] == [upload.json()["id"]]
+
+    denied_upload = client.post(
+        "/api/v1/documents/upload",
+        json={"filename": "blocked.txt", "content": "shared keyword", "organization_id": 1},
+        headers=other_headers,
+    )
+    assert denied_upload.status_code == 403
+
     search = client.post(
         "/api/v1/documents/search",
         json={"query": "shared keyword", "organization_id": 1},
