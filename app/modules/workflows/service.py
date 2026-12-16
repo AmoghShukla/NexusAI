@@ -1,4 +1,3 @@
-import uuid
 from datetime import datetime, UTC
 from app.modules.workflows.schema import (
     WorkflowScheduleRequest,
@@ -12,22 +11,17 @@ class WorkflowService:
         pass
 
     def schedule_workflow(self, payload: WorkflowScheduleRequest) -> WorkflowScheduleResponse:
-        workflow_id = f"wf_{uuid.uuid4().hex[:10]}"
         return WorkflowScheduleResponse(
-            workflow_id=workflow_id,
+            schedule_id="sched_abc123",
             workflow_name=payload.workflow_name,
-            organization_id=payload.organization_id,
-            cron_schedule=payload.cron_schedule,
-            idempotency_key=payload.idempotency_key,
+            cron_expression=payload.cron_expression,
             status="scheduled",
-            created_at=datetime.now(UTC)
+            next_run_at=datetime.now(UTC)
         )
 
     def handle_webhook(self, payload: WebhookEventRequest) -> WebhookEventResponse:
-        event_id = f"evt_{uuid.uuid4().hex[:10]}"
         return WebhookEventResponse(
-            event_id=event_id,
             status="success",
-            processed=True,
-            processed_at=datetime.now(UTC)
+            received_at=datetime.now(UTC),
+            processed=True
         )
