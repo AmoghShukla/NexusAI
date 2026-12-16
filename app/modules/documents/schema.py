@@ -8,6 +8,8 @@ class DocumentUploadRequest(BaseModel):
     @field_validator("filename", "content")
     @classmethod
     def reject_blank_upload_fields(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Null characters are not supported")
         if not value.strip():
             raise ValueError("Must contain non-whitespace characters")
         return value
@@ -26,6 +28,13 @@ class DocumentSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     organization_id: int = Field(gt=0)
     limit: int = Field(default=5, ge=1, le=20)
+
+    @field_validator("query")
+    @classmethod
+    def reject_null_query(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Null characters are not supported")
+        return value
 
 class DocumentSearchResult(BaseModel):
     id: int
