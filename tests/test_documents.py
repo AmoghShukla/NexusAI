@@ -152,3 +152,18 @@ def test_document_search_treats_percent_as_literal(member_headers):
     )
     assert response.status_code == 200
     assert response.json()["results"] == []
+
+
+@pytest.mark.parametrize(("route", "payload", "field"), [
+    ("upload", {"filename": "a\x00.txt", "content": "Useful text"}, "filename"),
+    ("upload", {"filename": "a.txt", "content": "Useful\x00 text"}, "content"),
+    ("search", {"query": "Useful\x00"}, "query"),
+])
+def test_document_requests_reject_null_characters(member_headers, route, payload, field):
+    response = client.post(
+        f"/api/v1/documents/{route}",
+        json={**payload, "organization_id": 1},
+        headers=member_headers,
+    )
+    assert response.status_code == 422
+    assert any(error["loc"] == ["body", field] for error in response.json()["detail"])
