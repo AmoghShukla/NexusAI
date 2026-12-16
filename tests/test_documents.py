@@ -55,6 +55,7 @@ def test_document_ingestion_and_search(member_headers):
     assert data["status"] == "indexed"
     document = client.get(f"/api/v1/documents/organizations/1/{data['id']}", headers=member_headers)
     assert document.status_code == 200
+    assert document.headers["Cache-Control"] == "no-store"
     assert document.json() == {"id": data["id"], **upload_payload}
 
 
