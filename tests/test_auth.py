@@ -77,6 +77,7 @@ def test_current_user_rejects_token_after_deactivation(setup_db):
     assert client.post("/api/v1/auth/register", json=payload).status_code == 201
     login = client.post("/api/v1/auth/token", json=payload)
     assert login.status_code == 200
+    assert login.headers["Cache-Control"] == "no-store"
     credentials = HTTPAuthorizationCredentials(
         scheme="Bearer", credentials=login.json()["access_token"]
     )
@@ -102,7 +103,9 @@ def test_profile_requires_bearer_token_and_returns_public_fields():
     assert registration.status_code == 201
     login = client.post("/api/v1/auth/token", json=payload)
     assert login.status_code == 200
+    assert login.headers["Cache-Control"] == "no-store"
     access_token = login.json()["access_token"]
     profile = client.get(profile_path, headers={"Authorization": f"Bearer {access_token}"})
     assert profile.status_code == 200
+    assert profile.headers["Cache-Control"] == "no-store"
     assert profile.json() == registration.json()
