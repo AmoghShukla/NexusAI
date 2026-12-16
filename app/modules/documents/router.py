@@ -24,13 +24,16 @@ async def upload_document(
 
 @router.post("/search", response_model=DocumentSearchResponse, status_code=status.HTTP_200_OK)
 async def search_documents(
+    response: Response,
     payload: DocumentSearchRequest,
     service: DocumentService = Depends(get_document_service),
     user: UserModel = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> DocumentSearchResponse:
     require_organization_membership(session, payload.organization_id, user.id)
-    return service.search_documents(payload)
+    results = service.search_documents(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return results
 
 
 @router.get("/organizations/{organization_id}/{document_id}", response_model=DocumentDetail)
