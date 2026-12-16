@@ -67,6 +67,7 @@ def test_document_ingestion_and_search(member_headers):
     response = client.post("/api/v1/documents/search", json=search_payload, headers=member_headers)
     assert response.status_code == 200
     search_data = response.json()
+    assert response.headers["Cache-Control"] == "no-store"
     assert search_data["query"] == "agentic workflows"
     assert len(search_data["results"]) > 0
     assert search_data["results"][0]["id"] == data["id"]
