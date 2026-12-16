@@ -138,3 +138,15 @@ def test_document_upload_rejects_blank_fields(member_headers, field):
     response = client.post("/api/v1/documents/upload", json=payload, headers=member_headers)
     assert response.status_code == 422
     assert any(error["loc"] == ["body", field] for error in response.json()["detail"])
+
+
+def test_document_search_treats_percent_as_literal(member_headers):
+    payload = {"filename": "budget.txt", "content": "Allocation is 50 percent", "organization_id": 1}
+    assert client.post("/api/v1/documents/upload", json=payload, headers=member_headers).status_code == 201
+    response = client.post(
+        "/api/v1/documents/search",
+        json={"query": "50%", "organization_id": 1},
+        headers=member_headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["results"] == []
