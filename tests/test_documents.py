@@ -121,3 +121,12 @@ def test_document_search_excludes_matches_from_other_organizations(member_header
     )
     assert search.status_code == 200
     assert search.json()["results"] == []
+
+
+@pytest.mark.parametrize("field", ["filename", "content"])
+def test_document_upload_rejects_blank_fields(member_headers, field):
+    payload = {"filename": "document.txt", "content": "Useful content", "organization_id": 1}
+    payload[field] = " \t\n"
+    response = client.post("/api/v1/documents/upload", json=payload, headers=member_headers)
+    assert response.status_code == 422
+    assert any(error["loc"] == ["body", field] for error in response.json()["detail"])
