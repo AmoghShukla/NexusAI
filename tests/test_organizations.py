@@ -32,7 +32,7 @@ def setup_db():
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
 
-def test_create_organization():
+def test_create_organization(monkeypatch):
     payload = {"name": "Acme Corp", "slug": "acme-corp"}
     assert client.post("/api/v1/organizations/", json=payload).status_code == 401
     credentials = {"email": "owner@example.com", "password": "securepassword123"}
@@ -50,5 +50,20 @@ def test_create_organization():
     documents = {"query": "workflow", "organization_id": data["id"]}
     assert client.post("/api/v1/documents/search", json=documents, headers=headers).status_code == 200
 
+    # Simulate a pre-insert lookup that missed a concurrent insertion.
+    from app.modules.organizations.repository import OrganizationRepository
+
+    get_by_slug = OrganizationRepository.get_by_slug
+    lookup_results = iter((None,))
+
+    def read_slug(repository, slug):
+        try:
+            return next(lookup_results)
+        except StopIteration:
+            return get_by_slug(repository, slug)
+
+    monkeypatch.setattr(OrganizationRepository, "get_by_slug", read_slug)
     duplicate = client.post("/api/v1/organizations/", json=payload, headers=headers)
     assert duplicate.status_code == 400
+    assert duplicate.json()["detail"] == "Organization with this slug already exists"
+    assert client.post("/api/v1/documents/search", json=documents, headers=headers).status_code == 200
