@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.modules.organizations.repository import OrganizationRepository
@@ -16,7 +17,16 @@ class OrganizationService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Organization with this slug already exists"
             )
-        org = self.repository.create(org_in, owner_id)
+        try:
+            org = self.repository.create(org_in, owner_id)
+        except IntegrityError as exc:
+            self.repository.session.rollback()
+            if self.repository.get_by_slug(org_in.slug) is None:
+                raise
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Organization with this slug already exists",
+            ) from exc
         return OrganizationResponse.model_validate(org)
 
 
