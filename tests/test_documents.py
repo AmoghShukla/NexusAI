@@ -30,9 +30,13 @@ def member_headers():
             session.add_all([
                 OrganizationModel(id=1, name="Member Org", slug="member-org", is_active=True),
                 OrganizationModel(id=2, name="Other Org", slug="other-org", is_active=True),
+                OrganizationModel(id=3, name="Inactive Org", slug="inactive-org", is_active=False),
             ])
             session.flush()
-            session.add(OrganizationMemberModel(organization_id=1, user_id=user.id, role="member"))
+            session.add_all([
+                OrganizationMemberModel(organization_id=1, user_id=user.id, role="member"),
+                OrganizationMemberModel(organization_id=3, user_id=user.id, role="member"),
+            ])
         login = client.post("/api/v1/auth/token", json=credentials)
         assert login.status_code == 200
         yield {"Authorization": f"Bearer {login.json()['access_token']}"}
@@ -167,3 +171,11 @@ def test_document_requests_reject_null_characters(member_headers, route, payload
     )
     assert response.status_code == 422
     assert any(error["loc"] == ["body", field] for error in response.json()["detail"])
+
+
+def test_inactive_organization_denies_document_access(member_headers):
+    upload = {"filename": "guide.txt", "content": "workflow", "organization_id": 3}
+    search = {"query": "workflow", "organization_id": 3}
+    assert client.post("/api/v1/documents/upload", json=upload, headers=member_headers).status_code == 403
+    assert client.post("/api/v1/documents/search", json=search, headers=member_headers).status_code == 403
+    assert client.get("/api/v1/documents/organizations/3/1", headers=member_headers).status_code == 403
