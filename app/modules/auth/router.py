@@ -20,11 +20,11 @@ def get_auth_service(session: Session = Depends(get_db)) -> AuthService:
     return AuthService(session)
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-async def register(user_in: UserCreate, service: AuthService = Depends(get_auth_service)) -> UserResponse:
+def register(user_in: UserCreate, service: AuthService = Depends(get_auth_service)) -> UserResponse:
     return service.register_user(user_in)
 
 @router.post("/token", response_model=TokenResponse)
-async def login(
+def login(
     user_in: UserCreate,
     response: Response,
     service: AuthService = Depends(get_auth_service),
