@@ -13,7 +13,7 @@ def get_document_service(session: Session = Depends(get_db)) -> DocumentService:
     return DocumentService(session)
 
 @router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
-async def upload_document(
+def upload_document(
     payload: DocumentUploadRequest,
     service: DocumentService = Depends(get_document_service),
     user: UserModel = Depends(get_current_user),
@@ -23,7 +23,7 @@ async def upload_document(
     return service.ingest_document(payload)
 
 @router.post("/search", response_model=DocumentSearchResponse, status_code=status.HTTP_200_OK)
-async def search_documents(
+def search_documents(
     response: Response,
     payload: DocumentSearchRequest,
     service: DocumentService = Depends(get_document_service),
