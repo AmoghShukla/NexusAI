@@ -7,6 +7,7 @@ from app.modules.documents.router import router as documents_router
 from app.modules.agents.router import router as agents_router
 from app.modules.metrics.router import router as metrics_router
 from app.modules.workflows.router import router as workflows_router
+from app.modules.dashboard.router import router as dashboard_router
 
 app = FastAPI(title="NexusAI", version="0.1.0")
 
@@ -18,3 +19,4 @@ app.include_router(documents_router)
 app.include_router(agents_router)
 app.include_router(metrics_router)
 app.include_router(workflows_router)
+app.include_router(dashboard_router)
