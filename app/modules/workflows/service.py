@@ -1,9 +1,9 @@
-from datetime import datetime, UTC
+import uuid
 from app.modules.workflows.schema import (
     WorkflowScheduleRequest,
     WorkflowScheduleResponse,
-    WebhookEventRequest,
-    WebhookEventResponse,
+    WorkflowWebhookRequest,
+    WorkflowWebhookResponse,
 )
 
 class WorkflowService:
@@ -11,17 +11,19 @@ class WorkflowService:
         pass
 
     def schedule_workflow(self, payload: WorkflowScheduleRequest) -> WorkflowScheduleResponse:
+        schedule_id = f"sch_{uuid.uuid4().hex[:10]}"
+        workflow_id = f"wf_{uuid.uuid4().hex[:10]}"
         return WorkflowScheduleResponse(
-            schedule_id="sched_abc123",
+            schedule_id=schedule_id,
+            workflow_id=workflow_id,
             workflow_name=payload.workflow_name,
             cron_expression=payload.cron_expression,
-            status="scheduled",
-            next_run_at=datetime.now(UTC)
+            status="scheduled"
         )
 
-    def handle_webhook(self, payload: WebhookEventRequest) -> WebhookEventResponse:
-        return WebhookEventResponse(
+    def handle_webhook(self, payload: WorkflowWebhookRequest) -> WorkflowWebhookResponse:
+        return WorkflowWebhookResponse(
             status="success",
-            received_at=datetime.now(UTC),
-            processed=True
+            processed=True,
+            event_type=payload.event_type
         )

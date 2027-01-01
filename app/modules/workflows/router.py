@@ -1,5 +1,10 @@
 from fastapi import APIRouter, Depends, status
-from app.modules.workflows.schema import WorkflowScheduleRequest, WorkflowScheduleResponse, WebhookEventRequest, WebhookEventResponse
+from app.modules.workflows.schema import (
+    WorkflowScheduleRequest,
+    WorkflowScheduleResponse,
+    WorkflowWebhookRequest,
+    WorkflowWebhookResponse,
+)
 from app.modules.workflows.service import WorkflowService
 
 router = APIRouter(prefix="/api/v1/workflows", tags=["workflows"])
@@ -14,9 +19,13 @@ async def schedule_workflow(
 ) -> WorkflowScheduleResponse:
     return service.schedule_workflow(payload)
 
-@router.post("/webhooks", response_model=WebhookEventResponse, status_code=status.HTTP_200_OK)
+@router.post("/webhooks", response_model=WorkflowWebhookResponse, status_code=status.HTTP_200_OK)
 async def handle_webhook(
-    payload: WebhookEventRequest,
+    payload: WorkflowWebhookRequest,
     service: WorkflowService = Depends(get_workflow_service)
-) -> WebhookEventResponse:
+) -> WorkflowWebhookResponse:
     return service.handle_webhook(payload)
+
+@router.get("/health", response_model=dict, status_code=status.HTTP_200_OK)
+async def workflow_health() -> dict:
+    return {"status": "healthy", "module": "workflows"}
